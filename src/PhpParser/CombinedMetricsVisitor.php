@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phauthentic\CognitiveCodeAnalysis\PhpParser;
 
+use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\MetricSelection;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cyclomatic\CyclomaticComplexityCalculator;
 use Phauthentic\CognitiveCodeAnalysis\Business\Halstead\HalsteadMetricsCalculator;
 use Phauthentic\CognitiveCodeAnalysis\Business\Understandability\UnderstandabilityCalculator;
@@ -25,6 +26,8 @@ class CombinedMetricsVisitor implements NodeVisitor
     private CyclomaticComplexityCalculator $cyclomaticCalculator;
     private UnderstandabilityVisitor $understandabilityVisitor;
     private UnderstandabilityCalculator $understandabilityCalculator;
+    /** @var list<NodeVisitor> */
+    private array $activeVisitors = [];
 
     /**
      * @param AnnotationVisitor|null $annotationVisitor Pass a visitor to read the ignored items of the last
@@ -42,6 +45,22 @@ class CombinedMetricsVisitor implements NodeVisitor
         $this->understandabilityCalculator = new UnderstandabilityCalculator();
         $this->understandabilityVisitor = new UnderstandabilityVisitor($this->understandabilityCalculator);
         $this->understandabilityVisitor->setAnnotationVisitor($this->annotationVisitor);
+        $this->select(MetricSelection::all());
+    }
+
+    /**
+     * Choose the optional metrics to collect in the following traversals.
+     */
+    public function select(MetricSelection $selection): void
+    {
+        // The annotation visitor has to stay first, the others ask it for ignored items.
+        $this->activeVisitors = array_values(array_filter([
+            $this->annotationVisitor,
+            $this->cognitiveVisitor,
+            $selection->cyclomatic ? $this->cyclomaticVisitor : null,
+            $selection->halstead ? $this->halsteadVisitor : null,
+            $selection->understandability ? $this->understandabilityVisitor : null,
+        ]));
     }
 
     /**
@@ -57,35 +76,24 @@ class CombinedMetricsVisitor implements NodeVisitor
 
     public function enterNode(Node $node): int|Node|null
     {
-        // Process all visitors in sequence
-        $result1 = $this->annotationVisitor->enterNode($node);
-        $result2 = $this->cognitiveVisitor->enterNode($node);
-        $result3 = $this->cyclomaticVisitor->enterNode($node);
-        $result4 = $this->halsteadVisitor->enterNode($node);
-        $result5 = $this->understandabilityVisitor->enterNode($node);
+        $result = null;
+        foreach ($this->activeVisitors as $visitor) {
+            // Every visitor must see the node, even when an earlier one wants to skip its children
+            if ($visitor->enterNode($node) !== NodeVisitor::DONT_TRAVERSE_CHILDREN) {
+                continue;
+            }
 
-        // If any visitor wants to skip children, respect that
-        if (
-            $result1 === NodeVisitor::DONT_TRAVERSE_CHILDREN ||
-            $result2 === NodeVisitor::DONT_TRAVERSE_CHILDREN ||
-            $result3 === NodeVisitor::DONT_TRAVERSE_CHILDREN ||
-            $result4 === NodeVisitor::DONT_TRAVERSE_CHILDREN ||
-            $result5 === NodeVisitor::DONT_TRAVERSE_CHILDREN
-        ) {
-            return NodeVisitor::DONT_TRAVERSE_CHILDREN;
+            $result = NodeVisitor::DONT_TRAVERSE_CHILDREN;
         }
 
-        return null;
+        return $result;
     }
 
     public function leaveNode(Node $node): int|Node|null
     {
-        // Process all visitors in sequence
-        $this->annotationVisitor->leaveNode($node);
-        $this->cognitiveVisitor->leaveNode($node);
-        $this->cyclomaticVisitor->leaveNode($node);
-        $this->halsteadVisitor->leaveNode($node);
-        $this->understandabilityVisitor->leaveNode($node);
+        foreach ($this->activeVisitors as $visitor) {
+            $visitor->leaveNode($node);
+        }
 
         return null;
     }

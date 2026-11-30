@@ -134,6 +134,26 @@ cognitive:
 - **`showDetailedCognitiveMetrics`** (default `true`): Shows the individual metric columns (line count, arguments, returns, and so on).
   When `false`, only the combined cognitive score is shown.
 
+## Skipping hidden metrics
+
+Halstead, cyclomatic complexity and understandability are computed for every method, even when they are not shown.
+Set `skipHiddenMetrics` to `true` to save time and memory on large code bases.
+
+```yaml
+cognitive:
+  skipHiddenMetrics: true
+```
+
+With the option enabled, each of the three metrics is computed only when it is needed:
+
+- Its `show...` option is `true`.
+- Halstead or cyclomatic complexity is the `--sort-by` field.
+- A baseline is written with `--generate-baseline`, which stores Halstead and cyclomatic complexity.
+
+Console output, built-in reports and baseline files are the same as with the option disabled.
+Custom reporters get `null` from `getHalstead()`, `getCyclomatic()` and `getUnderstandability()` for a skipped metric.
+The default is `false`.
+
 ## Result cache
 
 The analysis result of each file is cached, so later runs only analyse files that changed.

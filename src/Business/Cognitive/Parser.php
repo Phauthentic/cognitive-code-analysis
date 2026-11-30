@@ -61,11 +61,14 @@ class Parser
     }
 
     /**
+     * @param MetricSelection|null $selection The optional metrics to compute, all of them by default.
      * @return array<string, array<string, mixed>>
      * @throws CognitiveAnalysisException
      */
-    public function parse(string $code): array
+    public function parse(string $code, ?MetricSelection $selection = null): array
     {
+        $this->combinedVisitor->select($selection ?? MetricSelection::all());
+
         // Reset here as well, so a parse error does not leave the ignored items of the previous file.
         $this->annotationVisitor->reset();
 
