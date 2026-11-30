@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Phauthentic\CognitiveCodeAnalysis\Command\Pipeline\CognitiveStages;
 
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\CognitiveMetrics;
+use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\MetricSelection;
 use Phauthentic\CognitiveCodeAnalysis\Business\MetricsFacade;
+use Phauthentic\CognitiveCodeAnalysis\Command\CognitiveMetricsSpecifications\CognitiveMetricsCommandContext;
 use Phauthentic\CognitiveCodeAnalysis\Command\Pipeline\ExecutionContext;
 use Phauthentic\CognitiveCodeAnalysis\Command\Pipeline\PipelineStage;
 use Phauthentic\CognitiveCodeAnalysis\Command\Result\OperationResult;
@@ -30,7 +32,8 @@ class MetricsCollectionStage extends PipelineStage
         // Get metrics
         $metricsCollection = $this->metricsFacade->getCognitiveMetricsFromPaths(
             $commandContext->getPaths(),
-            $coverageData
+            $coverageData,
+            $this->requiredMetrics($commandContext)
         );
 
         // Store metrics collection in context
@@ -46,6 +49,20 @@ class MetricsCollectionStage extends PipelineStage
         $context->setStatistic('metricsCollected', count($metricsCollection));
 
         return OperationResult::success();
+    }
+
+    /**
+     * The baseline file and the sort fields use metrics that may not be shown.
+     */
+    private function requiredMetrics(CognitiveMetricsCommandContext $commandContext): MetricSelection
+    {
+        $writesBaseline = $commandContext->hasGenerateBaseline();
+        $sortBy = $commandContext->getSortBy();
+
+        return new MetricSelection(
+            halstead: $writesBaseline || $sortBy === 'halstead',
+            cyclomatic: $writesBaseline || $sortBy === 'cyclomatic',
+        );
     }
 
     public function shouldSkip(ExecutionContext $context): bool

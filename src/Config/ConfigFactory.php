@@ -17,6 +17,7 @@ namespace Phauthentic\CognitiveCodeAnalysis\Config;
      *     showUnderstandability?: bool,
      *     groupByClass?: bool,
      *     csvAppendIfCountColumns?: bool,
+     *     skipHiddenMetrics?: bool,
  *     showDetailedCognitiveMetrics?: bool,
  *     cache?: array{enabled?: bool, directory?: string},
  *     performance?: array{batchSize?: int},
@@ -70,7 +71,8 @@ class ConfigFactory
             cache: $cacheConfig,
             performance: $performanceConfig,
             customReporters: $cognitive['customReporters'] ?? [],
-            csvAppendIfCountColumns: $cognitive['csvAppendIfCountColumns'] ?? false
+            csvAppendIfCountColumns: $cognitive['csvAppendIfCountColumns'] ?? false,
+            skipHiddenMetrics: $cognitive['skipHiddenMetrics'] ?? false
         );
     }
 

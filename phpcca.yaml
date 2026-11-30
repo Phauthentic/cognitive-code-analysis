@@ -6,6 +6,7 @@ cognitive:
   showHalsteadComplexity: false
   showCyclomaticComplexity: false
   showUnderstandability: false
+  skipHiddenMetrics: false
   showDetailedCognitiveMetrics: true
   groupByClass: true
   # Appends the columns "If Count", "If Count Weight" and "If Count Weight Delta" at the very END of

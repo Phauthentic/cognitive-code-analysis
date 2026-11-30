@@ -61,12 +61,19 @@ class CognitiveMetricsCollector
      *
      * @param array<string> $paths Array of paths to process
      * @param CognitiveConfig $config
+     * @param MetricSelection|null $required Optional metrics to compute even when skipHiddenMetrics would skip them
      * @return CognitiveMetricsCollection Merged collection of metrics from all paths
      * @throws \Phauthentic\CognitiveCodeAnalysis\CognitiveAnalysisException|\InvalidArgumentException
      */
-    public function collectFromPaths(array $paths, CognitiveConfig $config): CognitiveMetricsCollection
-    {
-        return $this->findMetrics($this->findAllSourceFiles($paths, $config));
+    public function collectFromPaths(
+        array $paths,
+        CognitiveConfig $config,
+        ?MetricSelection $required = null
+    ): CognitiveMetricsCollection {
+        return $this->findMetrics(
+            $this->findAllSourceFiles($paths, $config),
+            MetricSelection::forConfig($this->configService->getConfig(), $required)
+        );
     }
 
     /**
@@ -135,14 +142,13 @@ class CognitiveMetricsCollector
      * @param iterable<SplFileInfo> $files
      * @return CognitiveMetricsCollection
      * @throws \InvalidArgumentException
-     * @throws \InvalidArgumentException
      */
-    private function findMetrics(iterable $files): CognitiveMetricsCollection
+    private function findMetrics(iterable $files, MetricSelection $selection): CognitiveMetricsCollection
     {
         $metricsCollection = new CognitiveMetricsCollection();
         $fileCount = 0;
         $config = $this->configService->getConfig();
-        $configHash = $this->generateConfigHash($config);
+        $configHash = $this->generateConfigHash($config, $selection);
         $useCache = $config->cache?->enabled === true;
 
         foreach ($files as $file) {
@@ -152,7 +158,7 @@ class CognitiveMetricsCollector
 
             // If not cached, process the file
             if ($metrics === null) {
-                $metrics = $this->processFile($file, $fileCount, $cached['cacheItem'], $useCache, $configHash);
+                $metrics = $this->processFile($file, $fileCount, $cached['cacheItem'], $useCache, $configHash, $selection);
 
                 if ($metrics === null) {
                     continue;
@@ -188,7 +194,8 @@ class CognitiveMetricsCollector
         $fileCount = 0;
         $processedFiles = 0;
         $config = $this->configService->getConfig();
-        $configHash = $this->generateConfigHash($config);
+        $selection = MetricSelection::forConfig($config);
+        $configHash = $this->generateConfigHash($config, $selection);
         $useCache = $config->cache?->enabled === true;
 
         foreach ($files as $file) {
@@ -198,7 +205,7 @@ class CognitiveMetricsCollector
 
             // If not cached, process the file
             if ($metrics === null) {
-                $metrics = $this->processFile($file, $fileCount, $cached['cacheItem'], $useCache, $configHash);
+                $metrics = $this->processFile($file, $fileCount, $cached['cacheItem'], $useCache, $configHash, $selection);
 
                 if ($metrics === null) {
                     continue;
@@ -320,9 +327,10 @@ class CognitiveMetricsCollector
     /**
      * Generate configuration hash for cache invalidation
      */
-    private function generateConfigHash(CognitiveConfig $config): string
+    private function generateConfigHash(CognitiveConfig $config, MetricSelection $selection): string
     {
-        return md5(serialize($config->toArray()));
+        // The selection also depends on command options, so the config alone does not describe the result
+        return md5(serialize([$config->toArray(), $selection]));
     }
 
     /**
@@ -413,11 +421,13 @@ class CognitiveMetricsCollector
         int &$fileCount,
         ?CacheItemInterface $cacheItem,
         bool $useCache,
-        string $configHash
+        string $configHash,
+        MetricSelection $selection
     ): ?array {
         try {
             $metrics = $this->parser->parse(
-                $this->getCodeFromFile($file)
+                $this->getCodeFromFile($file),
+                $selection
             );
 
             $fileCount++;

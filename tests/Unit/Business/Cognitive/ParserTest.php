@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phauthentic\CognitiveCodeAnalysis\Tests\Unit\Business\Cognitive;
 
+use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\MetricSelection;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\Parser;
 use PhpParser\ParserFactory;
 use PhpParser\NodeTraverser;
@@ -481,5 +482,17 @@ class ParserTest extends TestCase
                 $this->assertIsInt($methodMetrics[$key], "Method {$methodKey} key {$key} should be an integer");
             }
         }
+    }
+
+    public function testSkippedMetricsAreMissingAndTheCognitiveMetricsStayTheSame(): void
+    {
+        $code = '<?php class A { public function a($x) { if ($x) { return $x + 1; } return 0; } }';
+        $optional = ['cyclomatic_complexity' => true, 'halstead' => true, 'understandability' => true];
+
+        $all = $this->parser->parse($code);
+        $none = $this->parser->parse($code, new MetricSelection());
+
+        $this->assertSame(array_keys($optional), array_keys(array_intersect_key($all['\\A::a'], $optional)));
+        $this->assertSame(array_diff_key($all['\\A::a'], $optional), $none['\\A::a']);
     }
 }

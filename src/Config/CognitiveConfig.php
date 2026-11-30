@@ -36,6 +36,8 @@ class CognitiveConfig
         // Will be removed in the next major version, when the If Count columns move to their
         // logical position before If Nesting Level.
         public readonly bool $csvAppendIfCountColumns = false,
+        // Opt-in, because custom reporters may read metrics that are not shown.
+        public readonly bool $skipHiddenMetrics = false,
     ) {
     }
 
@@ -66,6 +68,7 @@ class CognitiveConfig
             'performance' => $this->performance?->toArray(),
             'customReporters' => $this->customReporters,
             'csvAppendIfCountColumns' => $this->csvAppendIfCountColumns,
+            'skipHiddenMetrics' => $this->skipHiddenMetrics,
         ];
     }
 }

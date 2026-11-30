@@ -12,6 +12,7 @@ use Phauthentic\CognitiveCodeAnalysis\Business\CodeCoverage\CoverageReportReader
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\CognitiveMetrics;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\CognitiveMetricsCollection;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\CognitiveMetricsCollector;
+use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\MetricSelection;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\Report\CognitiveReportFactoryInterface;
 use Phauthentic\CognitiveCodeAnalysis\Business\Cognitive\ScoreCalculator;
 use Phauthentic\CognitiveCodeAnalysis\Config\CognitiveConfig;
@@ -59,13 +60,19 @@ class MetricsFacade
      *
      * @param array<string> $paths Array of file or directory paths to collect metrics from.
      * @param CoverageReportReaderInterface|null $coverageReader Optional coverage reader for coverage data.
+     * @param MetricSelection|null $required Optional metrics to compute even when skipHiddenMetrics would skip them.
      * @return CognitiveMetricsCollection The collected cognitive metrics from all paths.
      */
     public function getCognitiveMetricsFromPaths(
         array $paths,
-        ?CoverageReportReaderInterface $coverageReader = null
+        ?CoverageReportReaderInterface $coverageReader = null,
+        ?MetricSelection $required = null
     ): CognitiveMetricsCollection {
-        $metricsCollection = $this->cognitiveMetricsCollector->collectFromPaths($paths, $this->configService->getConfig());
+        $metricsCollection = $this->cognitiveMetricsCollector->collectFromPaths(
+            $paths,
+            $this->configService->getConfig(),
+            $required
+        );
 
         foreach ($metricsCollection as $metric) {
             $this->scoreCalculator->calculate($metric, $this->configService->getConfig());
